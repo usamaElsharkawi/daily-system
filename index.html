@@ -1,0 +1,560 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>نظام يومك الذكي حول الصلاة في المسجد</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --surface: #1e293b;
+      --surface-2: #263348;
+      --border: #334155;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --prayer: #10b981;
+      --prayer-bg: rgba(16, 185, 129, 0.14);
+      --focus: #6366f1;
+      --focus-bg: rgba(99, 102, 241, 0.14);
+      --work: #f59e0b;
+      --work-bg: rgba(245, 158, 11, 0.14);
+      --rest: #64748b;
+      --rest-bg: rgba(100, 116, 139, 0.14);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: system-ui, -apple-system, 'Segoe UI', Tahoma, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+      padding: 20px 14px 48px;
+    }
+    .container { max-width: 840px; margin: 0 auto; }
+    header {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 20px;
+      margin-bottom: 18px;
+    }
+    .header-top {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+      margin-bottom: 10px;
+    }
+    h1 { font-size: 1.35rem; margin-bottom: 4px; }
+    .subtitle { color: var(--muted); font-size: 0.9rem; }
+    .live-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-size: 0.82rem;
+      color: var(--accent);
+      font-weight: 600;
+    }
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--prayer);
+      animation: pulse 1.8s infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(0.85); }
+    }
+    .prayer-bar {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(95px, 1fr));
+      gap: 8px;
+      margin: 14px 0;
+    }
+    .p-chip {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 10px;
+      text-align: center;
+    }
+    .p-chip.next {
+      border-color: var(--prayer);
+      background: var(--prayer-bg);
+    }
+    .p-name { font-size: 0.78rem; color: var(--muted); }
+    .p-time { font-size: 0.95rem; font-weight: 700; color: var(--text); }
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+      gap: 10px;
+      margin-top: 12px;
+    }
+    .stat {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 12px;
+    }
+    .stat-label { font-size: 0.78rem; color: var(--muted); }
+    .stat-val { font-size: 1.02rem; font-weight: 700; color: var(--accent); }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 16px;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .filters, .actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    select, button {
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 6px 14px;
+      font-size: 0.84rem;
+      cursor: pointer;
+      transition: 0.15s;
+    }
+    button:hover, select:hover { border-color: var(--accent); }
+    button.active { background: var(--accent); color: #0f172a; border-color: var(--accent); font-weight: 600; }
+
+    .timeline {
+      position: relative;
+      padding-right: 22px;
+      border-right: 2px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .block {
+      position: relative;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px 16px;
+      display: flex;
+      gap: 14px;
+      align-items: flex-start;
+      transition: opacity 0.2s, border-color 0.2s, box-shadow 0.2s;
+    }
+    .block.now {
+      box-shadow: 0 0 0 2px var(--accent);
+    }
+    .block.done { opacity: 0.52; }
+    .block::before {
+      content: '';
+      position: absolute;
+      right: -29px;
+      top: 20px;
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: var(--rest);
+      border: 2px solid var(--bg);
+    }
+    .block[data-cat="prayer"] { border-right: 4px solid var(--prayer); background: linear-gradient(90deg, var(--surface) 70%, var(--prayer-bg)); }
+    .block[data-cat="prayer"]::before { background: var(--prayer); }
+    .block[data-cat="focus"] { border-right: 4px solid var(--focus); background: linear-gradient(90deg, var(--surface) 70%, var(--focus-bg)); }
+    .block[data-cat="focus"]::before { background: var(--focus); }
+    .block[data-cat="work"] { border-right: 4px solid var(--work); background: linear-gradient(90deg, var(--surface) 70%, var(--work-bg)); }
+    .block[data-cat="work"]::before { background: var(--work); }
+
+    .check-wrap { padding-top: 3px; }
+    input[type="checkbox"] {
+      width: 19px;
+      height: 19px;
+      accent-color: var(--prayer);
+      cursor: pointer;
+    }
+    .content { flex: 1; }
+    .top-row {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 6px;
+      margin-bottom: 4px;
+    }
+    .time { font-size: 0.84rem; font-weight: 700; color: var(--accent); }
+    .badges { display: flex; gap: 6px; align-items: center; }
+    .badge {
+      font-size: 0.74rem;
+      padding: 2px 9px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+    .now-badge {
+      font-size: 0.72rem;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--accent);
+      color: #0f172a;
+      font-weight: 700;
+    }
+    .title { font-size: 1rem; font-weight: 700; margin-bottom: 3px; }
+    .desc { font-size: 0.87rem; color: var(--muted); }
+
+    .progress-bar {
+      height: 8px;
+      background: var(--surface-2);
+      border-radius: 999px;
+      overflow: hidden;
+      margin-top: 12px;
+    }
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--prayer), var(--accent));
+      transition: width 0.25s;
+    }
+    footer {
+      margin-top: 22px;
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.82rem;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="header-top">
+        <div>
+          <h1>نظام يومك حول الصلاة في المسجد</h1>
+          <p class="subtitle" id="dateLine">جاري تحميل مواقيت الصلاة لليوم...</p>
+        </div>
+        <div class="live-pill">
+          <span class="dot"></span>
+          <span id="nextPrayerText">جاري الحساب...</span>
+        </div>
+      </div>
+
+      <div class="prayer-bar" id="prayerBar"></div>
+
+      <div class="stats">
+        <div class="stat"><div class="stat-label">إنجاز اليوم</div><div class="stat-val" id="progressText">0 / 13</div></div>
+        <div class="stat"><div class="stat-label">التركيز والمذاكرة</div><div class="stat-val" id="focusTotal">--</div></div>
+        <div class="stat"><div class="stat-label">شغل طلبات</div><div class="stat-val">6 ساعات</div></div>
+        <div class="stat"><div class="stat-label">النوم الإجمالي</div><div class="stat-val" id="sleepTotal">--</div></div>
+      </div>
+      <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
+    </header>
+
+    <div class="controls">
+      <div class="filters">
+        <button class="active" onclick="filterBlocks('all', this)">الكل</button>
+        <button onclick="filterBlocks('prayer', this)">الصلوات</button>
+        <button onclick="filterBlocks('focus', this)">المذاكرة والبناء</button>
+        <button onclick="filterBlocks('work', this)">الشغل</button>
+      </div>
+      <div class="actions">
+        <select id="citySelect" onchange="changeCity(this.value)" aria-label="اختر المدينة">
+          <option value="Cairo">القاهرة / الشروق</option>
+          <option value="Giza">الجيزة</option>
+          <option value="Alexandria">الإسكندرية</option>
+          <option value="Mansoura">المنصورة</option>
+          <option value="Tanta">طنطا</option>
+        </select>
+        <button onclick="resetDay()">تصفير اليوم</button>
+      </div>
+    </div>
+
+    <div class="timeline" id="timeline"></div>
+
+    <footer id="statusFooter">المواقيت تتحدث تلقائياً يومياً حسب توقيت الهيئة المصرية العامة للمساحة (AlAdhan API).</footer>
+  </div>
+
+  <script>
+    const FALLBACK_TIMINGS = {
+      Fajr: '05:04',
+      Sunrise: '06:36',
+      Dhuhr: '11:46',
+      Asr: '14:36',
+      Maghrib: '16:55',
+      Isha: '18:17'
+    };
+
+    const CITY_KEY = 'usama_city_v1';
+    const CHECK_KEY_PREFIX = 'usama_checks_';
+    const CACHE_KEY_PREFIX = 'usama_prayers_';
+
+    let currentCity = localStorage.getItem(CITY_KEY) || 'Cairo';
+    document.getElementById('citySelect').value = currentCity;
+
+    let currentFilter = 'all';
+    let currentSchedule = [];
+    let currentTimings = FALLBACK_TIMINGS;
+    let activeDateKey = getTodayKey();
+
+    function getTodayKey() {
+      const d = new Date();
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      return `${y}-${m}-${day}`;
+    }
+
+    function toMinutes(hhmm) {
+      const clean = hhmm.split(' ')[0];
+      const [h, m] = clean.split(':').map(Number);
+      return h * 60 + m;
+    }
+
+    function formatTime(mins) {
+      const m = ((mins % 1440) + 1440) % 1440;
+      const h24 = Math.floor(m / 60);
+      const min = m % 60;
+      const period = h24 >= 12 ? 'م' : 'ص';
+      const h12 = h24 % 12 || 12;
+      return `${String(h12).padStart(2, '0')}:${String(min).padStart(2, '0')} ${period}`;
+    }
+
+    function formatDuration(mins) {
+      const d = Math.max(0, Math.round(mins));
+      const h = Math.floor(d / 60);
+      const m = d % 60;
+      if (h === 0) return `${m} د`;
+      if (h === 1 && m === 0) return 'ساعة';
+      if (h === 2 && m === 0) return 'ساعتان';
+      const hLabel = h === 1 ? 'ساعة' : h === 2 ? 'ساعتان' : `${h} ساعات`;
+      return m === 0 ? hLabel : `${hLabel} و ${m} د`;
+    }
+
+    function buildSchedule(timings) {
+      const fajr = toMinutes(timings.Fajr);
+      const dhuhr = toMinutes(timings.Dhuhr);
+      const asr = toMinutes(timings.Asr);
+      const maghrib = toMinutes(timings.Maghrib);
+      const isha = toMinutes(timings.Isha);
+
+      const fajrStart = fajr - 15;
+      const fajrEnd = fajr + 35;
+
+      const sleep2Start = fajrEnd;
+      const sleep2End = sleep2Start + 180; // 3 ساعات نوم تكميلي
+
+      const prepStart = sleep2End;
+      const prepEnd = prepStart + 30;
+
+      const dhuhrStart = dhuhr - 10;
+      const dhuhrEnd = dhuhr + 25;
+
+      const focus1Start = prepEnd;
+      const focus1End = Math.max(focus1Start + 30, dhuhrStart);
+
+      const asrStart = asr - 10;
+      const asrEnd = asr + 25;
+
+      const focus2Start = dhuhrEnd;
+      const focus2End = Math.max(focus2Start + 30, asrStart);
+
+      const maghribStart = maghrib - 10;
+      const maghribEnd = maghrib + 25;
+
+      const engStart = asrEnd;
+      const engEnd = Math.max(engStart + 30, maghribStart);
+
+      const ishaStart = isha - 10;
+      const ishaEnd = isha + 25;
+
+      const preworkStart = maghribEnd;
+      const preworkEnd = Math.max(preworkStart + 15, ishaStart);
+
+      const workStart = ishaEnd;
+      const workEnd = workStart + 360; // 6 ساعات شيفت طلبات
+
+      const sleep1Start = workEnd + 30; // 30 دقيقة عشاء وفصلان
+      const sleep1End = fajrStart + 1440; // الفجر في اليوم التالي
+
+      const totalFocusMins = (focus1End - focus1Start) + (focus2End - focus2Start);
+      const totalSleepMins = (sleep2End - sleep2Start) + Math.max(0, sleep1End - sleep1Start);
+
+      document.getElementById('focusTotal').textContent = formatDuration(totalFocusMins);
+      document.getElementById('sleepTotal').textContent = formatDuration(totalSleepMins);
+
+      return [
+        { id: 'fajr', cat: 'prayer', start: fajrStart, end: fajrEnd, tag: 'ركيزة 1', title: 'صلاة الفجر في المسجد + أذكار الصباح', desc: `الأذان ${formatTime(fajr)}. انزل قبلها بـ 10 دقايق عشان تلحق تكبيرة الإحرام.` },
+        { id: 'sleep2', cat: 'rest', start: sleep2Start, end: sleep2End, tag: 'نوم تكميلي', title: 'نوم تكميلي (3 ساعات)', desc: 'بيكمل نوم الليل عشان توصل للنوم الصحي وتصحى فايق.' },
+        { id: 'prep', cat: 'rest', start: prepStart, end: prepEnd, tag: 'روتين صباحي', title: 'فطار + قهوة + تحديد هدف اليوم', desc: 'اكتب مهمة واحدة واضحة للنهاردة قبل ما تفتح اللابتوب.' },
+        { id: 'focus1', cat: 'focus', start: focus1Start, end: focus1End, tag: 'تركيز عميق 1', title: `System Design & Applied AI (${formatDuration(focus1End - focus1Start)})`, desc: 'مذاكرة مفاهيم الأنظمة، تدفق البيانات، أو تفكيك مجال جديد على ورق.' },
+        { id: 'dhuhr', cat: 'prayer', start: dhuhrStart, end: dhuhrEnd, tag: 'ركيزة 2', title: 'صلاة الظهر في المسجد', desc: `الأذان ${formatTime(dhuhr)}. فاصل حركي يجدد تركيزك بين بلوك المذاكرة وبلوك البناء.` },
+        { id: 'focus2', cat: 'focus', start: focus2Start, end: focus2End, tag: 'تركيز عميق 2', title: `بناء عملي بالـ AI (${formatDuration(focus2End - focus2Start)})`, desc: 'تطبيق عملي: بناء API، ربط AI workflow، أو تطوير الـ MVP بتاعك.' },
+        { id: 'asr', cat: 'prayer', start: asrStart, end: asrEnd, tag: 'ركيزة 3', title: 'صلاة العصر في المسجد', desc: `الأذان ${formatTime(asr)}. نهاية فترة الشغل الذهني الثقيل.` },
+        { id: 'eng', cat: 'focus', start: engStart, end: engEnd, tag: 'غداء + إنجليزي', title: 'غداء + راحة + 20 دقيقة شرح بالإنجليزي', desc: 'اشرح السيستم اللي اتعلمته أو بنيته النهاردة بصوت عالي بالإنجليزي.' },
+        { id: 'maghrib', cat: 'prayer', start: maghribStart, end: maghribEnd, tag: 'ركيزة 4', title: 'صلاة المغرب في المسجد + أذكار المساء', desc: `الأذان ${formatTime(maghrib)}. فصلان تماماً عن الشاشة قبل الشيفت.` },
+        { id: 'prework', cat: 'rest', start: preworkStart, end: preworkEnd, tag: 'تجهيز', title: 'تجهيز للشغل + راحة خفيفة', desc: 'تجهيز الموتوسيكل/الشنطة وأكل خفيف قبل العشاء.' },
+        { id: 'isha', cat: 'prayer', start: ishaStart, end: ishaEnd, tag: 'ركيزة 5', title: 'صلاة العشاء في المسجد', desc: `الأذان ${formatTime(isha)}. بداية شيفت العمل مباشرة بعد الصلاة.` },
+        { id: 'work', cat: 'work', start: workStart, end: workEnd, tag: 'دخل يومي', title: 'شيفت طلبات (6 ساعات)', desc: 'أثناء الشغل، لاحظ مشاكل المطاعم والتوصيل والعملاء كـ Systems Thinker.' },
+        { id: 'sleep1', cat: 'rest', start: sleep1Start, end: sleep1End, tag: 'نوم أساسي', title: `نوم الليل (${formatDuration(sleep1End - sleep1Start)})`, desc: '30 دقيقة عشاء خفيف وفصلان عن الموبايل قبل النوم عشان تلحق الفجر.' }
+      ];
+    }
+
+    function getChecks() {
+      return JSON.parse(localStorage.getItem(CHECK_KEY_PREFIX + activeDateKey) || '{}');
+    }
+
+    function saveChecks(obj) {
+      localStorage.setItem(CHECK_KEY_PREFIX + activeDateKey, JSON.stringify(obj));
+    }
+
+    function isBlockActiveNow(item, nowMin) {
+      return (nowMin >= item.start && nowMin < item.end) ||
+             (nowMin + 1440 >= item.start && nowMin + 1440 < item.end);
+    }
+
+    function renderPrayerBar(timings) {
+      const now = new Date();
+      const nowMin = now.getHours() * 60 + now.getMinutes();
+      const prayers = [
+        { key: 'Fajr', label: 'الفجر' },
+        { key: 'Dhuhr', label: 'الظهر' },
+        { key: 'Asr', label: 'العصر' },
+        { key: 'Maghrib', label: 'المغرب' },
+        { key: 'Isha', label: 'العشاء' }
+      ];
+      let nextPrayer = prayers.find(p => toMinutes(timings[p.key]) > nowMin) || prayers[0];
+      let diff = toMinutes(timings[nextPrayer.key]) - nowMin;
+      if (diff <= 0) diff += 1440;
+
+      document.getElementById('nextPrayerText').textContent =
+        `الصلاة القادمة: ${nextPrayer.label} بعد ${formatDuration(diff)}`;
+
+      const bar = document.getElementById('prayerBar');
+      bar.innerHTML = prayers.map(p => `
+        <div class="p-chip ${p.key === nextPrayer.key ? 'next' : ''}">
+          <div class="p-name">${p.label}</div>
+          <div class="p-time">${formatTime(toMinutes(timings[p.key]))}</div>
+        </div>
+      `).join('');
+    }
+
+    function renderTimeline() {
+      const now = new Date();
+      const nowMin = now.getHours() * 60 + now.getMinutes();
+      const checked = getChecks();
+      const container = document.getElementById('timeline');
+      container.innerHTML = '';
+
+      const items = currentSchedule.filter(i => currentFilter === 'all' || i.cat === currentFilter);
+      items.forEach(item => {
+        const isDone = !!checked[item.id];
+        const isNow = isBlockActiveNow(item, nowMin);
+        const el = document.createElement('div');
+        el.className = 'block' + (isDone ? ' done' : '') + (isNow ? ' now' : '');
+        el.setAttribute('data-cat', item.cat);
+        el.innerHTML = `
+          <div class="check-wrap">
+            <input type="checkbox" ${isDone ? 'checked' : ''} onchange="toggle('${item.id}')" />
+          </div>
+          <div class="content">
+            <div class="top-row">
+              <span class="time">${formatTime(item.start)} – ${formatTime(item.end)}</span>
+              <div class="badges">
+                ${isNow ? '<span class="now-badge">الآن</span>' : ''}
+                <span class="badge">${item.tag}</span>
+              </div>
+            </div>
+            <div class="title">${item.title}</div>
+            <div class="desc">${item.desc}</div>
+          </div>
+        `;
+        container.appendChild(el);
+      });
+
+      const total = currentSchedule.length;
+      const done = currentSchedule.filter(i => checked[i.id]).length;
+      document.getElementById('progressText').textContent = `${done} / ${total}`;
+      document.getElementById('progressFill').style.width = `${Math.round((done / total) * 100)}%`;
+    }
+
+    function toggle(id) {
+      const checked = getChecks();
+      checked[id] = !checked[id];
+      saveChecks(checked);
+      renderTimeline();
+    }
+
+    function filterBlocks(cat, btn) {
+      currentFilter = cat;
+      document.querySelectorAll('.filters button').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      renderTimeline();
+    }
+
+    function resetDay() {
+      saveChecks({});
+      renderTimeline();
+    }
+
+    function changeCity(city) {
+      currentCity = city;
+      localStorage.setItem(CITY_KEY, city);
+      loadPrayerTimes();
+    }
+
+    async function loadPrayerTimes() {
+      activeDateKey = getTodayKey();
+      const cacheKey = `${CACHE_KEY_PREFIX}${currentCity}_${activeDateKey}`;
+      const cached = localStorage.getItem(cacheKey);
+      const now = new Date();
+      const gregArabic = now.toLocaleDateString('ar-EG', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+
+      if (cached) {
+        const parsed = JSON.parse(cached);
+        applyPrayerData(parsed.timings, parsed.hijri, gregArabic, true);
+        return;
+      }
+
+      try {
+        const dd = String(now.getDate()).padStart(2, '0');
+        const mm = String(now.getMonth() + 1).padStart(2, '0');
+        const yyyy = now.getFullYear();
+        const url = `https://api.aladhan.com/v1/timingsByCity/${dd}-${mm}-${yyyy}?city=${encodeURIComponent(currentCity)}&country=Egypt&method=5`;
+        const res = await fetch(url);
+        if (!res.ok) throw new Error('Network error');
+        const json = await res.json();
+        const timings = json.data.timings;
+        const h = json.data.date.hijri;
+        const hijriText = `${h.day} ${h.month.ar} ${h.year} هـ`;
+        localStorage.setItem(cacheKey, JSON.stringify({ timings, hijri: hijriText }));
+        applyPrayerData(timings, hijriText, gregArabic, true);
+      } catch (err) {
+        applyPrayerData(FALLBACK_TIMINGS, '', gregArabic, false);
+      }
+    }
+
+    function applyPrayerData(timings, hijriText, gregArabic, isLive) {
+      currentTimings = timings;
+      const cityLabel = document.getElementById('citySelect').selectedOptions[0].text;
+      document.getElementById('dateLine').textContent =
+        `${cityLabel} • ${gregArabic}${hijriText ? ' • ' + hijriText : ''}`;
+      document.getElementById('statusFooter').textContent = isLive
+        ? 'المواقيت محدثة تلقائياً حسب الهيئة المصرية العامة للمساحة (AlAdhan API).'
+        : 'وضع الأوفلاين: يتم استخدام التوقيت الاحتياطي للقاهرة حتى يتوفر الإنترنت.';
+
+      currentSchedule = buildSchedule(timings);
+      renderPrayerBar(timings);
+      renderTimeline();
+    }
+
+    loadPrayerTimes();
+    setInterval(() => {
+      if (getTodayKey() !== activeDateKey) {
+        loadPrayerTimes();
+      } else {
+        renderPrayerBar(currentTimings);
+        renderTimeline();
+      }
+    }, 60000);
+  </script>
+</body>
+</html>
